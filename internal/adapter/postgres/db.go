@@ -1,9 +1,13 @@
 package postgres
 
 import (
+	"context"
 	"fmt"
+	"net"
 	"os"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/stdlib"
 	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 	"gorm.io/gorm/logger"
@@ -12,14 +16,42 @@ import (
 )
 
 // Connect opens a GORM DB using DATABASE_URL and runs AutoMigrate for all entities.
-// Expected format: postgres://user:password@host:5432/dbname?sslmode=disable
+// Expected format: postgres://user:password@host:5432/dbname?sslmode=require
 func Connect() (*gorm.DB, error) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
 		return nil, fmt.Errorf("DATABASE_URL environment variable is not set")
 	}
 
-	db, err := gorm.Open(postgres.Open(dsn), &gorm.Config{
+	// Parse the DSN so we can inject a custom dialer.
+	cfg, err := pgx.ParseConfig(dsn)
+	if err != nil {
+		return nil, fmt.Errorf("invalid DATABASE_URL: %w", err)
+	}
+
+	// Force IPv4 — Docker containers often lack IPv6 routing even when the
+	// remote host (e.g. Supabase) resolves to an IPv6 address first.
+	cfg.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil {
+			return nil, err
+		}
+		addrs, err := net.DefaultResolver.LookupHost(ctx, host)
+		if err != nil {
+			return nil, err
+		}
+		dialer := &net.Dialer{}
+		for _, a := range addrs {
+			if net.ParseIP(a).To4() != nil {
+				return dialer.DialContext(ctx, "tcp4", net.JoinHostPort(a, port))
+			}
+		}
+		// Fallback to default if no IPv4 address found.
+		return dialer.DialContext(ctx, network, addr)
+	}
+
+	sqlDB := stdlib.OpenDB(*cfg)
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: sqlDB}), &gorm.Config{
 		Logger: logger.Default.LogMode(logger.Info),
 	})
 	if err != nil {
