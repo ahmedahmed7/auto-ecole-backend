@@ -1,0 +1,22 @@
+# Go build cache
+/tmp/
+*.exe
+*.test
+*.out
+
+# Frontend (built separately)
+frontend/node_modules/
+frontend/dist/
+
+# Git
+.git/
+.gitignore
+
+# Docker
+Dockerfile
+docker-compose.yml
+.dockerignore
+
+# Development files
+*.env
+.env*

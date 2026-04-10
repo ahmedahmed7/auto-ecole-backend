@@ -20,7 +20,7 @@ import (
 func Connect() (*gorm.DB, error) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		return nil, fmt.Errorf("DATABASE_URL environment variable is not set")
+		dsn = "postgresql://postgres:0TXWgPYYcwz7ARFx@db.kdujhjafcbisaxdssskk.supabase.co:5432/postgres"
 	}
 
 	// Parse the DSN so we can inject a custom dialer.
@@ -69,6 +69,7 @@ func Connect() (*gorm.DB, error) {
 		&domain.Exam{},
 		&domain.Payment{},
 		&domain.Vehicule{},
+		&domain.Maintenance{},
 	); err != nil {
 		return nil, fmt.Errorf("automigrate failed: %w", err)
 	}

@@ -28,6 +28,7 @@ type Lesson struct {
 	ID           string    `gorm:"primaryKey"`
 	StudentID    string    `gorm:"not null;index"`
 	InstructorID string    `gorm:"not null;index"`
+	VehiculeID   string    `gorm:"index"`
 	DurationMins int       `gorm:"default:60"`
 	ScheduledAt  time.Time
 	CreatedAt    time.Time
@@ -36,6 +37,7 @@ type Lesson struct {
 type Exam struct {
 	ID        string    `gorm:"primaryKey"`
 	StudentID string    `gorm:"not null;index"`
+	VehiculeID string    `gorm:"not null;index"`
 	Type      string    `gorm:"not null;check:type IN ('code','conduite')"`
 	Score     int       `gorm:"not null"`
 	Category	 string    `gorm:"not null;check:category IN ('A','B','C')"`
@@ -68,6 +70,7 @@ type Vehicule struct {
 	RoadPaper time.Time
 	DateOfCirculation time.Time
 	Model     string    `gorm:"not null"`
+	Tt     string    `gorm:"null"`
 	CreatedAt time.Time
 }
 
@@ -78,4 +81,12 @@ type User struct {
 	Email        string    `gorm:"uniqueIndex;not null"`
 	PasswordHash string    `gorm:"default:''"`
 	CreatedAt    time.Time
+}
+
+type Maintenance struct{
+	ID string `gorm:"primaryKey"`
+	VehiculeID string `gorm:"not null"`
+	MaintenanceDate time.Time `gorm:"not null"`
+	Comment string `gorm:"not null"`
+	Fees float64 `gorm:"not null"`
 }
