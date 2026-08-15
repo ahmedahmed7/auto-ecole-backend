@@ -38,25 +38,41 @@ func main() {
 	// ── Primary adapter (HTTP) ────────────────────────────────────────
 	mux := http.NewServeMux()
 
-	// Public auth routes (no JWT required)
-	mux.Handle("/api/auth/signup", &httphandler.AuthHandler{Svc: authSvc})
-	mux.Handle("/api/auth/login", &httphandler.AuthHandler{Svc: authSvc})
+	api := http.NewServeMux()
 
-	// Protected routes (JWT required)
+	// Public auth routes
+	api.Handle("/auth/signup", &httphandler.AuthHandler{Svc: authSvc})
+	api.Handle("/auth/login", &httphandler.AuthHandler{Svc: authSvc})
+
+	// Protected routes
 	protected := http.NewServeMux()
+
 	protected.Handle("/students/", &httphandler.StudentHandler{Svc: studentSvc})
 	protected.Handle("/students", &httphandler.StudentHandler{Svc: studentSvc})
+
 	protected.Handle("/instructors/", &httphandler.InstructorHandler{Svc: instructorSvc})
 	protected.Handle("/instructors", &httphandler.InstructorHandler{Svc: instructorSvc})
+
 	protected.Handle("/lessons/", &httphandler.LessonHandler{Svc: lessonSvc})
 	protected.Handle("/lessons", &httphandler.LessonHandler{Svc: lessonSvc})
+
 	protected.Handle("/exams", &httphandler.ExamHandler{Svc: examSvc})
 	protected.Handle("/payments", &httphandler.PaymentHandler{Svc: paymentSvc})
+
 	protected.Handle("/vehicules/", &httphandler.VehiculeHandler{Svc: vehiculeSvc})
 	protected.Handle("/vehicules", &httphandler.VehiculeHandler{Svc: vehiculeSvc})
 
-	mux.Handle("/api", httphandler.JWTMiddleware(protected))
+	// Toutes les routes protégées
+	api.Handle(
+		"/",
+		httphandler.JWTMiddleware(protected),
+	)
 
+	// /api est écrit UNE SEULE FOIS
+	mux.Handle(
+		"/api/",
+		http.StripPrefix("/api", api),
+	)
 	addr := ":8080"
 	log.Printf("Auto École API listening on %s", addr)
 	if err := http.ListenAndServe(addr, httphandler.CORSMiddleware(mux)); err != nil {
