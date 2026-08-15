@@ -39,8 +39,8 @@ func issueToken(userID, email string) (string, error) {
 	return t.SignedString(jwtSecret())
 }
 
-func (s *AuthService) Signup(name, email, password string) (domain.User, string, error) {
-	if name == "" || email == "" || password == "" {
+func (s *AuthService) Signup(name, lastname, email, password string) (domain.User, string, error) {
+	if name == "" || lastname == "" || email == "" || password == "" {
 		return domain.User{}, "", errors.New("nom, email et mot de passe requis")
 	}
 	if len(password) < 6 {
@@ -53,6 +53,7 @@ func (s *AuthService) Signup(name, email, password string) (domain.User, string,
 	u := domain.User{
 		ID:           newID(),
 		Name:         name,
+		LastName:     lastname,
 		Email:        email,
 		PasswordHash: string(hash),
 		CreatedAt:    time.Now(),

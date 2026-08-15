@@ -302,6 +302,7 @@ func (h *AuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "signup":
 		var body struct {
 			Name     string `json:"name"`
+			LastName string `json:"LastName"`
 			Email    string `json:"email"`
 			Password string `json:"password"`
 		}
@@ -309,7 +310,7 @@ func (h *AuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "JSON invalide")
 			return
 		}
-		user, token, err := h.Svc.Signup(body.Name, body.Email, body.Password)
+		user, token, err := h.Svc.Signup(body.Name, body.LastName, body.Email, body.Password)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return

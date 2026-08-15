@@ -40,7 +40,7 @@ type PaymentService interface {
 }
 
 type AuthService interface {
-	Signup(name, email, password string) (domain.User, string, error)
+	Signup(name, lastName, email, password string) (domain.User, string, error)
 	Login(email, password string) (domain.User, string, error)
 }
 

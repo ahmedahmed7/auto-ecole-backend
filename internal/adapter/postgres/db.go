@@ -73,6 +73,17 @@ func Connect() (*gorm.DB, error) {
 	); err != nil {
 		return nil, fmt.Errorf("automigrate failed: %w", err)
 	}
+	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name text`)
 
+	/*	db.Exec(`
+		    UPDATE users
+		    SET last_name = ''
+		    WHERE last_name IS NULL
+		`)
+
+			db.Exec(`
+		    ALTER TABLE users
+		    ALTER COLUMN last_name SET NOT NULL
+		`)*/
 	return db, nil
 }
