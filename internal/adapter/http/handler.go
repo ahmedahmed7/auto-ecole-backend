@@ -292,7 +292,7 @@ func (h *VehiculeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type AuthHandler struct{ Svc port.AuthService }
 
 func (h *AuthHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	action := pathID(r, "/api/auth")
+	action := pathID(r, "/auth")
 	fmt.Println(action)
 
 	if r.Method != http.MethodPost {
