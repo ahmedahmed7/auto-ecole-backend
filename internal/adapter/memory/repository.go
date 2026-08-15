@@ -18,7 +18,6 @@ type StudentRepository struct {
 	mu   sync.RWMutex
 	data map[string]domain.Student
 }
-func 
 
 func NewStudentRepository() *StudentRepository {
 	return &StudentRepository{data: make(map[string]domain.Student)}
