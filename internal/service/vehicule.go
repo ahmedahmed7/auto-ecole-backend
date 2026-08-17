@@ -14,30 +14,34 @@ func NewVehiculeService(repo port.VehiculeRepository) port.VehiculeService {
 	return &vehiculeService{repo: repo}
 }
 
-func (s *vehiculeService) Add(carNumber, vType, model string, klm int, insuranceValidity, roadPaper, dateOfCirculation time.Time) (domain.Vehicule, error) {
-	if carNumber == "" || vType == "" || model == "" {
-		return domain.Vehicule{}, errors.New("car_number, type and model are required")
+func (s *vehiculeService) Add(moniteurID, immatriculation, vType, categorie string, nbKlm int, feuilleDeRoute, dateVisiteTechnique, dateAssurance, dateMiseEnCirculation time.Time) (domain.Vehicule, error) {
+	if moniteurID == "" {
+		return domain.Vehicule{}, errors.New("moniteur_id is required")
 	}
-	if vType != "voiture" && vType != "moto" {
-		return domain.Vehicule{}, errors.New("type must be 'voiture' or 'moto'")
+	if immatriculation == "" || vType == "" || categorie == "" {
+		return domain.Vehicule{}, errors.New("immatriculation, type and categorie are required")
+	}
+	if feuilleDeRoute.IsZero() || dateVisiteTechnique.IsZero() || dateAssurance.IsZero() || dateMiseEnCirculation.IsZero() {
+		return domain.Vehicule{}, errors.New("all vehicle dates are required")
 	}
 	return s.repo.Save(domain.Vehicule{
-		ID:                newID(),
-		CarNumber:         carNumber,
-		Klm:               klm,
-		Type:              vType,
-		Model:             model,
-		InsuranceValidity: insuranceValidity,
-		RoadPaper:         roadPaper,
-		DateOfCirculation: dateOfCirculation,
-		CreatedAt:         time.Now(),
+		ID:                    newID(),
+		MoniteurID:            moniteurID,
+		Immatriculation:       immatriculation,
+		Type:                  vType,
+		Categorie:             categorie,
+		NbKlm:                 nbKlm,
+		FeuilleDeRoute:        feuilleDeRoute,
+		DateVisiteTechnique:   dateVisiteTechnique,
+		DateAssurance:         dateAssurance,
+		DateMiseEnCirculation: dateMiseEnCirculation,
 	})
 }
 
-func (s *vehiculeService) List() ([]domain.Vehicule, error) {
-	return s.repo.FindAll()
+func (s *vehiculeService) List(moniteurID string) ([]domain.Vehicule, error) {
+	return s.repo.FindAll(moniteurID)
 }
 
-func (s *vehiculeService) Delete(id string) error {
-	return s.repo.Delete(id)
+func (s *vehiculeService) Delete(moniteurID, id string) error {
+	return s.repo.Delete(id, moniteurID)
 }

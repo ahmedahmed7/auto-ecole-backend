@@ -9,49 +9,54 @@ import (
 )
 
 type lessonService struct {
-	repo           port.LessonRepository
-	studentRepo    port.StudentRepository
-	instructorRepo port.InstructorRepository
+	repo        port.LessonRepository
+	studentRepo port.StudentRepository
 }
 
 func NewLessonService(
 	repo port.LessonRepository,
 	studentRepo port.StudentRepository,
-	instructorRepo port.InstructorRepository,
 ) port.LessonService {
-	return &lessonService{repo: repo, studentRepo: studentRepo, instructorRepo: instructorRepo}
+	return &lessonService{repo: repo, studentRepo: studentRepo}
 }
 
-func (s *lessonService) Schedule(studentID, instructorID string, scheduledAt time.Time, durationMins int) (domain.Lesson, error) {
-	if studentID == "" || instructorID == "" {
-		return domain.Lesson{}, errors.New("student_id and instructor_id are required")
+func (s *lessonService) Schedule(moniteurID, candidatID string, dateHDebut, dateHFin time.Time, lieuRencontre string) (domain.Crenau, error) {
+	if moniteurID == "" {
+		return domain.Crenau{}, errors.New("moniteur_id is required")
 	}
-	if scheduledAt.IsZero() {
-		return domain.Lesson{}, errors.New("scheduled_at is required")
+	if candidatID == "" {
+		return domain.Crenau{}, errors.New("candidat_id is required")
 	}
-	if _, err := s.studentRepo.FindByID(studentID); err != nil {
-		return domain.Lesson{}, errors.New("student not found")
+	if dateHDebut.IsZero() || dateHFin.IsZero() {
+		return domain.Crenau{}, errors.New("date_h_debut and date_h_fin are required")
 	}
-	if _, err := s.instructorRepo.FindByID(instructorID); err != nil {
-		return domain.Lesson{}, errors.New("instructor not found")
+	if !dateHFin.After(dateHDebut) {
+		return domain.Crenau{}, errors.New("date_h_fin must be after date_h_debut")
 	}
-	if durationMins <= 0 {
-		durationMins = 60
+	if lieuRencontre == "" {
+		return domain.Crenau{}, errors.New("lieu_rencontre is required")
 	}
-	return s.repo.SaveWithLock(domain.Lesson{
-		ID:           newID(),
-		StudentID:    studentID,
-		InstructorID: instructorID,
-		ScheduledAt:  scheduledAt,
-		DurationMins: durationMins,
-		CreatedAt:    time.Now(),
+	candidat, err := s.studentRepo.FindByID(candidatID)
+	if err != nil {
+		return domain.Crenau{}, errors.New("candidat not found")
+	}
+	if candidat.MoniteurID != moniteurID {
+		return domain.Crenau{}, errors.New("candidat not found")
+	}
+	return s.repo.Save(domain.Crenau{
+		ID:            newID(),
+		MoniteurID:    moniteurID,
+		CandidatID:    candidatID,
+		DateHDebut:    dateHDebut,
+		DateHFin:      dateHFin,
+		LieuRencontre: lieuRencontre,
 	})
 }
 
-func (s *lessonService) List() ([]domain.Lesson, error) {
-	return s.repo.FindAll()
+func (s *lessonService) List(moniteurID string) ([]domain.Crenau, error) {
+	return s.repo.FindAll(moniteurID)
 }
 
-func (s *lessonService) Cancel(id string) error {
-	return s.repo.Delete(id)
+func (s *lessonService) Cancel(moniteurID, id string) error {
+	return s.repo.Delete(id, moniteurID)
 }

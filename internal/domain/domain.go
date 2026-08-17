@@ -4,88 +4,111 @@ package domain
 
 import "time"
 
-type Student struct {
-	ID        string `gorm:"primaryKey"`
-	UserID    string `gorm:"not null;uniqueIndex"`
-	User      User   `gorm:"foreignKey:UserID"`
-	LastName  string `gorm:"not null"`
-	Cin       int    `gorm:"uniqueIndex;not null"`
-	Phone     string `gorm:"default:''"`
-	CreatedAt time.Time
+// Utilisateur is the base user entity (App\Entity\Utilisateur).
+type Utilisateur struct {
+	ID            string    `gorm:"primaryKey"`
+	RoleType      string    `gorm:"column:role_type;not null"`
+	Nom           string    `gorm:"not null"`
+	Prenom        string    `gorm:"not null"`
+	DateNaissance time.Time `gorm:"type:date;not null"`
+	Cin           string    `gorm:"uniqueIndex;not null"`
+	Email         *string   `gorm:"uniqueIndex"`
+	NumTelephone  string    `gorm:"not null"`
+	Roles         []string  `gorm:"serializer:json;type:jsonb"`
+	Password      string    `gorm:"column:password;not null"`
 }
 
-type Instructor struct {
-	ID                     string `gorm:"primaryKey"`
-	UserID                 string `gorm:"not null;uniqueIndex"`
-	User                   User   `gorm:"foreignKey:UserID"`
-	Phone                  string `gorm:"default:''"`
-	DrivingLicenseValidity time.Time
-	ProLicenseValidity     time.Time
-	CreatedAt              time.Time
+func (Utilisateur) TableName() string { return "utilisateurs" }
+
+// Candidat extends Utilisateur (App\Entity\Candidat).
+type Candidat struct {
+	ID          string      `gorm:"primaryKey"`
+	MoniteurID  string      `gorm:"index"`
+	Lunette     bool        `gorm:"not null"`
+	Observation string      `gorm:"not null"`
+	Utilisateur Utilisateur `gorm:"foreignKey:ID;references:ID;constraint:-"`
 }
 
-type Lesson struct {
-	ID           string `gorm:"primaryKey"`
-	StudentID    string `gorm:"not null;index"`
-	InstructorID string `gorm:"not null;index"`
-	VehiculeID   string `gorm:"index"`
-	DurationMins int    `gorm:"default:60"`
-	ScheduledAt  time.Time
-	CreatedAt    time.Time
+func (Candidat) TableName() string { return "candidats" }
+
+// Moniteur extends Utilisateur (App\Entity\Moniteur).
+type Moniteur struct {
+	ID                   string      `gorm:"primaryKey"`
+	DateValiditePermis   time.Time   `gorm:"type:date;not null"`
+	DateValiditeLiscence time.Time   `gorm:"type:date;not null"`
+	Specialite           string      `gorm:"not null"`
+	Utilisateur          Utilisateur `gorm:"foreignKey:ID;references:ID;constraint:-"`
 }
 
-type Exam struct {
-	ID           string `gorm:"primaryKey"`
-	StudentID    string `gorm:"not null;index"`
-	VehiculeID   string `gorm:"not null;index"`
-	Type         string `gorm:"not null;check:type IN ('code','conduite')"`
-	Score        int    `gorm:"not null"`
-	Category     string `gorm:"not null;check:category IN ('A','B','C')"`
-	Centre       string `gorm:"not null"`
-	Convocation  string `gorm:"not null"`
-	ListNumber   string `gorm:"not null"`
-	State        string `gorm:"not null;check:state IN ('scheduled','completed','canceled')"`
-	DurationMins int    `gorm:"default:60"`
-	ScheduledAt  time.Time
-	TakenAt      time.Time
-	CreatedAt    time.Time
+func (Moniteur) TableName() string { return "moniteurs" }
+
+// Crenau is a driving lesson slot (App\Entity\Crenau).
+type Crenau struct {
+	ID            string    `gorm:"primaryKey"`
+	DateHDebut    time.Time `gorm:"not null"`
+	DateHFin      time.Time `gorm:"not null"`
+	LieuRencontre string    `gorm:"not null"`
+	MoniteurID    string    `gorm:"index"`
+	CandidatID    string    `gorm:"not null;index"`
+	Candidat      Candidat  `gorm:"foreignKey:CandidatID"`
 }
 
-type Payment struct {
-	ID          string `gorm:"primaryKey"`
-	StudentID   string `gorm:"not null;index"`
-	AmountCents int    `gorm:"not null;check:amount_cents > 0"`
-	Description string `gorm:"default:''"`
-	PaidAt      time.Time
-	CreatedAt   time.Time
+func (Crenau) TableName() string { return "crenaus" }
+
+// Examen is a driving exam (App\Entity\Examen).
+type Examen struct {
+	ID          string    `gorm:"primaryKey"`
+	Nature      string    `gorm:"not null"`
+	Categorie   string    `gorm:"not null"`
+	DateExamen  time.Time `gorm:"type:date;not null"`
+	Centre      string    `gorm:"not null"`
+	Convocation string    `gorm:"not null"`
+	NumeroListe string    `gorm:"not null"`
+	Etat        string    `gorm:"not null"`
+	VehiculeID  *string   `gorm:"index"`
+	Vehicule    *Vehicule `gorm:"foreignKey:VehiculeID"`
+	CandidatID  string    `gorm:"not null;index"`
+	Candidat    Candidat  `gorm:"foreignKey:CandidatID"`
 }
 
+func (Examen) TableName() string { return "examens" }
+
+// Paiement is a payment record (App\Entity\Paiement).
+type Paiement struct {
+	ID           string    `gorm:"primaryKey"`
+	DatePaiement time.Time `gorm:"type:date;not null"`
+	Montant      float64   `gorm:"not null"`
+	CandidatID   string    `gorm:"not null;index"`
+	Candidat     Candidat  `gorm:"foreignKey:CandidatID"`
+}
+
+func (Paiement) TableName() string { return "paiements" }
+
+// Vehicule is a vehicle (App\Entity\Vehicule).
 type Vehicule struct {
-	ID                string `gorm:"primaryKey"`
-	CarNumber         string `gorm:"uniqueIndex;not null"`
-	Klm               int    `gorm:"not null"`
-	Type              string `gorm:"not null;check:type IN ('voiture','moto')"`
-	InsuranceValidity time.Time
-	RoadPaper         time.Time
-	DateOfCirculation time.Time
-	Model             string `gorm:"not null"`
-	Tt                string `gorm:"null"`
-	CreatedAt         time.Time
+	ID                    string    `gorm:"primaryKey"`
+	MoniteurID            string    `gorm:"index"`
+	Immatriculation       string    `gorm:"uniqueIndex;not null"`
+	Type                  string    `gorm:"not null"`
+	Categorie             string    `gorm:"not null"`
+	FeuilleDeRoute        time.Time `gorm:"type:date;not null"`
+	DateVisiteTechnique   time.Time `gorm:"type:date;not null"`
+	DateAssurance         time.Time `gorm:"type:date;not null"`
+	DateMiseEnCirculation time.Time `gorm:"type:date;not null"`
+	NbKlm                 int       `gorm:"not null"`
 }
 
-type User struct {
-	ID           string `gorm:"primaryKey"`
-	Name         string `gorm:"not null"`
-	LastName     string `gorm:"not null"`
-	Email        string `gorm:"uniqueIndex;not null"`
-	PasswordHash string `gorm:"default:''"`
-	CreatedAt    time.Time
-}
+func (Vehicule) TableName() string { return "vehicules" }
 
+// Maintenance is a vehicle maintenance record (App\Entity\Maintenance).
 type Maintenance struct {
-	ID              string    `gorm:"primaryKey"`
-	VehiculeID      string    `gorm:"not null"`
-	MaintenanceDate time.Time `gorm:"not null"`
-	Comment         string    `gorm:"not null"`
-	Fees            float64   `gorm:"not null"`
+	ID                string    `gorm:"primaryKey"`
+	Type              string    `gorm:"not null"`
+	DateDeMaintenance time.Time `gorm:"type:date;not null"`
+	Commentaire       *string
+	FraisEntretien    *float64
+	VehiculeID        string   `gorm:"not null;index"`
+	Vehicule          Vehicule `gorm:"foreignKey:VehiculeID"`
 }
+
+func (Maintenance) TableName() string { return "maintenances" }

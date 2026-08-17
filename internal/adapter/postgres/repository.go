@@ -2,7 +2,6 @@ package postgres
 
 import (
 	"errors"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgconn"
 	"gorm.io/gorm"
@@ -12,23 +11,23 @@ import (
 
 var errNotFound = errors.New("not found")
 
-// uniqueConstraintError traduit les violations de contrainte unique PG (23505)
-// en erreurs métier lisibles, et laisse passer les autres erreurs telles quelles.
 func uniqueConstraintError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		switch pgErr.ConstraintName {
-		case "idx_students_cin":
-			return errors.New("un candidat avec ce numéro CIN existe déjà")
-		case "idx_students_user_id", "idx_users_email", "uni_users_email":
-			return errors.New("un candidat avec cet e-mail existe déjà")
+		case "idx_utilisateurs_cin", "uni_utilisateurs_cin":
+			return errors.New("un utilisateur avec ce numéro CIN existe déjà")
+		case "idx_utilisateurs_email", "uni_utilisateurs_email":
+			return errors.New("un utilisateur avec cet e-mail existe déjà")
+		case "idx_vehicules_immatriculation", "uni_vehicules_immatriculation":
+			return errors.New("un véhicule avec cette immatriculation existe déjà")
 		}
 		return errors.New("valeur déjà utilisée : " + pgErr.ConstraintName)
 	}
 	return err
 }
 
-// ── Student ───────────────────────────────────────────────────────────────────
+// ── Student (Candidat) ────────────────────────────────────────────────────────
 
 type StudentRepository struct{ db *gorm.DB }
 
@@ -36,51 +35,51 @@ func NewStudentRepository(db *gorm.DB) *StudentRepository {
 	return &StudentRepository{db: db}
 }
 
-func (r *StudentRepository) Save(s domain.Student) (domain.Student, error) {
+func (r *StudentRepository) Save(c domain.Candidat) (domain.Candidat, error) {
 	err := r.db.Transaction(func(tx *gorm.DB) error {
-		if err := tx.Save(&s.User).Error; err != nil {
+		c.Utilisateur.RoleType = "candidat"
+		if err := tx.Save(&c.Utilisateur).Error; err != nil {
 			return uniqueConstraintError(err)
 		}
-		s.UserID = s.User.ID
-		if err := tx.Omit("User").Save(&s).Error; err != nil {
+		if err := tx.Omit("Utilisateur").Save(&c).Error; err != nil {
 			return uniqueConstraintError(err)
 		}
 		return nil
 	})
 	if err != nil {
-		return domain.Student{}, err
+		return domain.Candidat{}, err
 	}
-	return s, nil
+	return c, nil
 }
 
-func (r *StudentRepository) FindByID(id string) (domain.Student, error) {
-	var s domain.Student
-	if err := r.db.Preload("User").First(&s, "id = ?", id).Error; err != nil {
+func (r *StudentRepository) FindByID(id string) (domain.Candidat, error) {
+	var c domain.Candidat
+	if err := r.db.Preload("Utilisateur").First(&c, "id = ?", id).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return domain.Student{}, errNotFound
+			return domain.Candidat{}, errNotFound
 		}
-		return domain.Student{}, err
+		return domain.Candidat{}, err
 	}
-	return s, nil
+	return c, nil
 }
 
-func (r *StudentRepository) FindAll() ([]domain.Student, error) {
-	var list []domain.Student
-	return list, r.db.Preload("User").Order("created_at desc").Find(&list).Error
+func (r *StudentRepository) FindAll(moniteurID string) ([]domain.Candidat, error) {
+	var list []domain.Candidat
+	return list, r.db.Preload("Utilisateur").Where("moniteur_id = ?", moniteurID).Find(&list).Error
 }
 
-func (r *StudentRepository) Delete(id string) error {
-	tx := r.db.Delete(&domain.Student{}, "id = ?", id)
+func (r *StudentRepository) Delete(id, moniteurID string) error {
+	tx := r.db.Delete(&domain.Candidat{}, "id = ? AND moniteur_id = ?", id, moniteurID)
 	if tx.Error != nil {
 		return tx.Error
 	}
 	if tx.RowsAffected == 0 {
 		return errNotFound
 	}
-	return nil
+	return r.db.Delete(&domain.Utilisateur{}, "id = ?", id).Error
 }
 
-// ── Instructor ────────────────────────────────────────────────────────────────
+// ── Instructor (Moniteur) ───────────────────────────────────────────────────
 
 type InstructorRepository struct{ db *gorm.DB }
 
@@ -88,38 +87,51 @@ func NewInstructorRepository(db *gorm.DB) *InstructorRepository {
 	return &InstructorRepository{db: db}
 }
 
-func (r *InstructorRepository) Save(i domain.Instructor) (domain.Instructor, error) {
-	return i, r.db.Save(&i).Error
-}
-
-func (r *InstructorRepository) FindByID(id string) (domain.Instructor, error) {
-	var i domain.Instructor
-	if err := r.db.Preload("User").First(&i, "id = ?", id).Error; err != nil {
-		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return domain.Instructor{}, errNotFound
+func (r *InstructorRepository) Save(m domain.Moniteur) (domain.Moniteur, error) {
+	err := r.db.Transaction(func(tx *gorm.DB) error {
+		m.Utilisateur.RoleType = "moniteur"
+		if err := tx.Save(&m.Utilisateur).Error; err != nil {
+			return uniqueConstraintError(err)
 		}
-		return domain.Instructor{}, err
+		if err := tx.Omit("Utilisateur").Save(&m).Error; err != nil {
+			return uniqueConstraintError(err)
+		}
+		return nil
+	})
+	if err != nil {
+		return domain.Moniteur{}, err
 	}
-	return i, nil
+	return m, nil
 }
 
-func (r *InstructorRepository) FindAll() ([]domain.Instructor, error) {
-	var list []domain.Instructor
-	return list, r.db.Preload("User").Order("created_at desc").Find(&list).Error
+func (r *InstructorRepository) FindByID(id string) (domain.Moniteur, error) {
+	var m domain.Moniteur
+	if err := r.db.Preload("Utilisateur").First(&m, "id = ?", id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return domain.Moniteur{}, errNotFound
+		}
+		return domain.Moniteur{}, err
+	}
+	return m, nil
+}
+
+func (r *InstructorRepository) FindAll() ([]domain.Moniteur, error) {
+	var list []domain.Moniteur
+	return list, r.db.Preload("Utilisateur").Find(&list).Error
 }
 
 func (r *InstructorRepository) Delete(id string) error {
-	tx := r.db.Delete(&domain.Instructor{}, "id = ?", id)
+	tx := r.db.Delete(&domain.Moniteur{}, "id = ?", id)
 	if tx.Error != nil {
 		return tx.Error
 	}
 	if tx.RowsAffected == 0 {
 		return errNotFound
 	}
-	return nil
+	return r.db.Delete(&domain.Utilisateur{}, "id = ?", id).Error
 }
 
-// ── Lesson ────────────────────────────────────────────────────────────────────
+// ── Lesson (Crenau) ─────────────────────────────────────────────────────────
 
 type LessonRepository struct{ db *gorm.DB }
 
@@ -127,51 +139,17 @@ func NewLessonRepository(db *gorm.DB) *LessonRepository {
 	return &LessonRepository{db: db}
 }
 
-func (r *LessonRepository) Save(l domain.Lesson) (domain.Lesson, error) {
-	return l, r.db.Save(&l).Error
+func (r *LessonRepository) Save(c domain.Crenau) (domain.Crenau, error) {
+	return c, r.db.Save(&c).Error
 }
 
-// SaveWithLock insère un créneau de leçon de manière atomique.
-// Il vérifie d'abord via SELECT FOR UPDATE qu'aucun créneau de l'instructeur
-// ne chevauche la plage demandée, évitant ainsi tout double-booking concurrent.
-func (r *LessonRepository) SaveWithLock(l domain.Lesson) (domain.Lesson, error) {
-	err := r.db.Transaction(func(tx *gorm.DB) error {
-		// Calcul de la fin de la nouvelle leçon.
-		end := l.ScheduledAt.Add(time.Duration(l.DurationMins) * time.Minute)
-
-		// SELECT FOR UPDATE : pose un lock sur toutes les lignes qui chevauchent
-		// le créneau demandé pour cet instructeur. Si une autre transaction est
-		// en cours sur ces lignes, on attend qu'elle finisse avant de continuer.
-		var conflicts []domain.Lesson
-		err := tx.Raw(`
-			SELECT * FROM lessons
-			WHERE instructor_id = ?
-			  AND scheduled_at < ?
-			  AND scheduled_at + (duration_mins * INTERVAL '1 minute') > ?
-			FOR UPDATE`,
-			l.InstructorID, end, l.ScheduledAt,
-		).Scan(&conflicts).Error
-		if err != nil {
-			return err
-		}
-		if len(conflicts) > 0 {
-			return errors.New("instructor already has a lesson at this time")
-		}
-		return tx.Create(&l).Error
-	})
-	if err != nil {
-		return domain.Lesson{}, err
-	}
-	return l, nil
+func (r *LessonRepository) FindAll(moniteurID string) ([]domain.Crenau, error) {
+	var list []domain.Crenau
+	return list, r.db.Where("moniteur_id = ?", moniteurID).Order("date_h_debut desc").Find(&list).Error
 }
 
-func (r *LessonRepository) FindAll() ([]domain.Lesson, error) {
-	var list []domain.Lesson
-	return list, r.db.Order("scheduled_at desc").Find(&list).Error
-}
-
-func (r *LessonRepository) Delete(id string) error {
-	tx := r.db.Delete(&domain.Lesson{}, "id = ?", id)
+func (r *LessonRepository) Delete(id, moniteurID string) error {
+	tx := r.db.Delete(&domain.Crenau{}, "id = ? AND moniteur_id = ?", id, moniteurID)
 	if tx.Error != nil {
 		return tx.Error
 	}
@@ -181,7 +159,7 @@ func (r *LessonRepository) Delete(id string) error {
 	return nil
 }
 
-// ── Exam ──────────────────────────────────────────────────────────────────────
+// ── Exam (Examen) ───────────────────────────────────────────────────────────
 
 type ExamRepository struct{ db *gorm.DB }
 
@@ -189,20 +167,20 @@ func NewExamRepository(db *gorm.DB) *ExamRepository {
 	return &ExamRepository{db: db}
 }
 
-func (r *ExamRepository) Save(e domain.Exam) (domain.Exam, error) {
+func (r *ExamRepository) Save(e domain.Examen) (domain.Examen, error) {
 	return e, r.db.Save(&e).Error
 }
 
-func (r *ExamRepository) FindAll(studentID string) ([]domain.Exam, error) {
-	var list []domain.Exam
-	q := r.db.Order("taken_at desc")
-	if studentID != "" {
-		q = q.Where("student_id = ?", studentID)
+func (r *ExamRepository) FindAll(candidatID string) ([]domain.Examen, error) {
+	var list []domain.Examen
+	q := r.db.Order("date_examen desc")
+	if candidatID != "" {
+		q = q.Where("candidat_id = ?", candidatID)
 	}
 	return list, q.Find(&list).Error
 }
 
-// ── Payment ───────────────────────────────────────────────────────────────────
+// ── Payment (Paiement) ──────────────────────────────────────────────────────
 
 type PaymentRepository struct{ db *gorm.DB }
 
@@ -210,20 +188,20 @@ func NewPaymentRepository(db *gorm.DB) *PaymentRepository {
 	return &PaymentRepository{db: db}
 }
 
-func (r *PaymentRepository) Save(p domain.Payment) (domain.Payment, error) {
+func (r *PaymentRepository) Save(p domain.Paiement) (domain.Paiement, error) {
 	return p, r.db.Save(&p).Error
 }
 
-func (r *PaymentRepository) FindAll(studentID string) ([]domain.Payment, error) {
-	var list []domain.Payment
-	q := r.db.Order("paid_at desc")
-	if studentID != "" {
-		q = q.Where("student_id = ?", studentID)
+func (r *PaymentRepository) FindAll(candidatID string) ([]domain.Paiement, error) {
+	var list []domain.Paiement
+	q := r.db.Order("date_paiement desc")
+	if candidatID != "" {
+		q = q.Where("candidat_id = ?", candidatID)
 	}
 	return list, q.Find(&list).Error
 }
 
-// ── User ──────────────────────────────────────────────────────────────────────
+// ── User (Utilisateur) ──────────────────────────────────────────────────────
 
 type UserRepository struct{ db *gorm.DB }
 
@@ -231,22 +209,33 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 	return &UserRepository{db: db}
 }
 
-func (r *UserRepository) Save(u domain.User) (domain.User, error) {
+func (r *UserRepository) Save(u domain.Utilisateur) (domain.Utilisateur, error) {
 	return u, r.db.Save(&u).Error
 }
 
-func (r *UserRepository) FindByEmail(email string) (domain.User, error) {
-	var u domain.User
+func (r *UserRepository) FindByEmail(email string) (domain.Utilisateur, error) {
+	var u domain.Utilisateur
 	if err := r.db.First(&u, "email = ?", email).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return domain.User{}, errNotFound
+			return domain.Utilisateur{}, errNotFound
 		}
-		return domain.User{}, err
+		return domain.Utilisateur{}, err
 	}
 	return u, nil
 }
 
-// ── Vehicule ──────────────────────────────────────────────────────────────────
+func (r *UserRepository) FindByID(id string) (domain.Utilisateur, error) {
+	var u domain.Utilisateur
+	if err := r.db.First(&u, "id = ?", id).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return domain.Utilisateur{}, errNotFound
+		}
+		return domain.Utilisateur{}, err
+	}
+	return u, nil
+}
+
+// ── Vehicule ────────────────────────────────────────────────────────────────
 
 type VehiculeRepository struct{ db *gorm.DB }
 
@@ -258,13 +247,13 @@ func (r *VehiculeRepository) Save(v domain.Vehicule) (domain.Vehicule, error) {
 	return v, r.db.Save(&v).Error
 }
 
-func (r *VehiculeRepository) FindAll() ([]domain.Vehicule, error) {
+func (r *VehiculeRepository) FindAll(moniteurID string) ([]domain.Vehicule, error) {
 	var list []domain.Vehicule
-	return list, r.db.Order("created_at desc").Find(&list).Error
+	return list, r.db.Where("moniteur_id = ?", moniteurID).Order("immatriculation asc").Find(&list).Error
 }
 
-func (r *VehiculeRepository) Delete(id string) error {
-	tx := r.db.Delete(&domain.Vehicule{}, "id = ?", id)
+func (r *VehiculeRepository) Delete(id, moniteurID string) error {
+	tx := r.db.Delete(&domain.Vehicule{}, "id = ? AND moniteur_id = ?", id, moniteurID)
 	if tx.Error != nil {
 		return tx.Error
 	}

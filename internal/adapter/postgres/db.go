@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"
@@ -20,17 +21,14 @@ import (
 func Connect() (*gorm.DB, error) {
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgresql://postgres:0TXWgPYYcwz7ARFx@db.kdujhjafcbisaxdssskk.supabase.co:5432/postgres"
+		return nil, fmt.Errorf("DATABASE_URL is not set")
 	}
 
-	// Parse the DSN so we can inject a custom dialer.
 	cfg, err := pgx.ParseConfig(dsn)
 	if err != nil {
 		return nil, fmt.Errorf("invalid DATABASE_URL: %w", err)
 	}
 
-	// Force IPv4 — Docker containers often lack IPv6 routing even when the
-	// remote host (e.g. Supabase) resolves to an IPv6 address first.
 	cfg.DialFunc = func(ctx context.Context, network, addr string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(addr)
 		if err != nil {
@@ -46,7 +44,6 @@ func Connect() (*gorm.DB, error) {
 				return dialer.DialContext(ctx, "tcp4", net.JoinHostPort(a, port))
 			}
 		}
-		// Fallback to default if no IPv4 address found.
 		return dialer.DialContext(ctx, network, addr)
 	}
 
@@ -58,32 +55,45 @@ func Connect() (*gorm.DB, error) {
 		return nil, fmt.Errorf("unable to connect to database: %w", err)
 	}
 
-	// AutoMigrate creates / updates tables to match the structs.
-	// It never drops columns — safe to run on every startup.
-	// Order matters: referenced tables (User) must be created before tables with FKs.
+	// Ordre important : parents avant enfants.
 	if err := db.AutoMigrate(
-		&domain.User{},
-		&domain.Student{},
-		&domain.Instructor{},
-		&domain.Lesson{},
-		&domain.Exam{},
-		&domain.Payment{},
+		&domain.Utilisateur{},
 		&domain.Vehicule{},
+		&domain.Candidat{},
+		&domain.Moniteur{},
+		&domain.Crenau{},
+		&domain.Examen{},
+		&domain.Paiement{},
 		&domain.Maintenance{},
 	); err != nil {
 		return nil, fmt.Errorf("automigrate failed: %w", err)
 	}
-	db.Exec(`ALTER TABLE users ADD COLUMN IF NOT EXISTS last_name text`)
 
-	/*	db.Exec(`
-		    UPDATE users
-		    SET last_name = ''
-		    WHERE last_name IS NULL
-		`)
+	if err := addManualConstraints(db); err != nil {
+		return nil, fmt.Errorf("manual constraints failed: %w", err)
+	}
 
-			db.Exec(`
-		    ALTER TABLE users
-		    ALTER COLUMN last_name SET NOT NULL
-		`)*/
 	return db, nil
+}
+
+// addManualConstraints adds the shared-primary-key FK constraints that GORM's
+// AutoMigrate can't reliably infer for joined-table-inheritance (Candidat/Moniteur
+// share their PK with Utilisateur). These tags carry constraint:- to prevent
+// AutoMigrate from creating them (backwards) on its own.
+func addManualConstraints(db *gorm.DB) error {
+	constraints := []string{
+		`ALTER TABLE candidats ADD CONSTRAINT fk_candidats_utilisateur
+			FOREIGN KEY (id) REFERENCES utilisateurs(id) ON DELETE CASCADE`,
+		`ALTER TABLE moniteurs ADD CONSTRAINT fk_moniteurs_utilisateur
+			FOREIGN KEY (id) REFERENCES utilisateurs(id) ON DELETE CASCADE`,
+	}
+	for _, c := range constraints {
+		if err := db.Exec(c).Error; err != nil {
+			if strings.Contains(err.Error(), "already exists") {
+				continue
+			}
+			return err
+		}
+	}
+	return nil
 }

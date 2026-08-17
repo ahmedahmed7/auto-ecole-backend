@@ -28,8 +28,8 @@ func main() {
 
 	// ── Services (business logic) ─────────────────────────────────────
 	studentSvc := service.NewStudentService(studentRepo)
-	instructorSvc := service.NewInstructorService(instructorRepo)
-	lessonSvc := service.NewLessonService(lessonRepo, studentRepo, instructorRepo)
+	instructorSvc := service.NewInstructorService(instructorRepo, userRepo)
+	lessonSvc := service.NewLessonService(lessonRepo, studentRepo)
 	examSvc := service.NewExamService(examRepo, studentRepo)
 	paymentSvc := service.NewPaymentService(paymentRepo, studentRepo)
 	authSvc := service.NewAuthService(userRepo)

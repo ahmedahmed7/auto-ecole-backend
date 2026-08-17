@@ -10,42 +10,44 @@ import (
 )
 
 type StudentService interface {
-	Create(name, lastName, email, phone string, cin int) (domain.Student, error)
-	Get(id string) (domain.Student, error)
-	List() ([]domain.Student, error)
-	Delete(id string) error
+	Create(moniteurID, nom, prenom, cin, email, numTelephone string, dateNaissance time.Time, lunette bool, observation string) (domain.Candidat, error)
+	Update(moniteurID, id, nom, prenom, cin, email, numTelephone string, dateNaissance time.Time, lunette bool, observation string) (domain.Candidat, error)
+	Get(moniteurID, id string) (domain.Candidat, error)
+	List(moniteurID string) ([]domain.Candidat, error)
+	Delete(moniteurID, id string) error
 }
 
 type InstructorService interface {
-	Create(name, email, phone string) (domain.Instructor, error)
-	Get(id string) (domain.Instructor, error)
-	List() ([]domain.Instructor, error)
+	Create(nom, prenom, cin, email, numTelephone, specialite string, dateNaissance, dateValiditePermis, dateValiditeLiscence time.Time) (domain.Moniteur, error)
+	PromoteFromUser(userID, specialite string, dateValiditePermis, dateValiditeLiscence time.Time) (domain.Moniteur, error)
+	Get(id string) (domain.Moniteur, error)
+	List() ([]domain.Moniteur, error)
 	Delete(id string) error
 }
 
 type LessonService interface {
-	Schedule(studentID, instructorID string, scheduledAt time.Time, durationMins int) (domain.Lesson, error)
-	List() ([]domain.Lesson, error)
-	Cancel(id string) error
+	Schedule(moniteurID, candidatID string, dateHDebut, dateHFin time.Time, lieuRencontre string) (domain.Crenau, error)
+	List(moniteurID string) ([]domain.Crenau, error)
+	Cancel(moniteurID, id string) error
 }
 
 type ExamService interface {
-	Record(studentID, examType string, score int) (domain.Exam, error)
-	List(studentID string) ([]domain.Exam, error)
+	Record(candidatID, nature, categorie, centre, convocation, numeroListe, etat string, dateExamen time.Time, vehiculeID string) (domain.Examen, error)
+	List(candidatID string) ([]domain.Examen, error)
 }
 
 type PaymentService interface {
-	Record(studentID string, amountCents int, description string) (domain.Payment, error)
-	List(studentID string) ([]domain.Payment, error)
+	Record(candidatID string, montant float64, datePaiement time.Time) (domain.Paiement, error)
+	List(candidatID string) ([]domain.Paiement, error)
 }
 
 type AuthService interface {
-	Signup(name, lastName, email, password string) (domain.User, string, error)
-	Login(email, password string) (domain.User, string, error)
+	Signup(nom, prenom, cin, email, numTelephone string, dateNaissance time.Time, password string) (domain.Utilisateur, string, error)
+	Login(email, password string) (domain.Utilisateur, string, error)
 }
 
 type VehiculeService interface {
-	Add(carNumber, vType, model string, klm int, insuranceValidity, roadPaper, dateOfCirculation time.Time) (domain.Vehicule, error)
-	List() ([]domain.Vehicule, error)
-	Delete(id string) error
+	Add(moniteurID, immatriculation, vType, categorie string, nbKlm int, feuilleDeRoute, dateVisiteTechnique, dateAssurance, dateMiseEnCirculation time.Time) (domain.Vehicule, error)
+	List(moniteurID string) ([]domain.Vehicule, error)
+	Delete(moniteurID, id string) error
 }

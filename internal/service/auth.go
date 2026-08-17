@@ -39,44 +39,56 @@ func issueToken(userID, email string) (string, error) {
 	return t.SignedString(jwtSecret())
 }
 
-func (s *AuthService) Signup(name, lastname, email, password string) (domain.User, string, error) {
-	if name == "" || lastname == "" || email == "" || password == "" {
-		return domain.User{}, "", errors.New("nom, email et mot de passe requis")
+func (s *AuthService) Signup(nom, prenom, cin, email, numTelephone string, dateNaissance time.Time, password string) (domain.Utilisateur, string, error) {
+	if nom == "" || prenom == "" || cin == "" || email == "" || password == "" {
+		return domain.Utilisateur{}, "", errors.New("nom, prenom, cin, email et mot de passe requis")
+	}
+	if dateNaissance.IsZero() {
+		return domain.Utilisateur{}, "", errors.New("date de naissance requise")
 	}
 	if len(password) < 6 {
-		return domain.User{}, "", errors.New("le mot de passe doit contenir au moins 6 caractères")
+		return domain.Utilisateur{}, "", errors.New("le mot de passe doit contenir au moins 6 caractères")
 	}
 	hash, err := bcrypt.GenerateFromPassword([]byte(password), bcrypt.DefaultCost)
 	if err != nil {
-		return domain.User{}, "", err
+		return domain.Utilisateur{}, "", err
 	}
-	u := domain.User{
-		ID:           newID(),
-		Name:         name,
-		LastName:     lastname,
-		Email:        email,
-		PasswordHash: string(hash),
-		CreatedAt:    time.Now(),
+	emailPtr := email
+	u := domain.Utilisateur{
+		ID:            newID(),
+		RoleType:      "utilisateur",
+		Nom:           nom,
+		Prenom:        prenom,
+		DateNaissance: dateNaissance,
+		Cin:           cin,
+		Email:         &emailPtr,
+		NumTelephone:  numTelephone,
+		Roles:         []string{"ROLE_USER"},
+		Password:      string(hash),
 	}
 	saved, err := s.repo.Save(u)
 	if err != nil {
-		return domain.User{}, "", errors.New("cet email est déjà utilisé")
+		return domain.Utilisateur{}, "", errors.New("cet email est déjà utilisé")
 	}
-	token, err := issueToken(saved.ID, saved.Email)
+	token, err := issueToken(saved.ID, email)
 	return saved, token, err
 }
 
-func (s *AuthService) Login(email, password string) (domain.User, string, error) {
+func (s *AuthService) Login(email, password string) (domain.Utilisateur, string, error) {
 	if email == "" || password == "" {
-		return domain.User{}, "", errors.New("email et mot de passe requis")
+		return domain.Utilisateur{}, "", errors.New("email et mot de passe requis")
 	}
 	u, err := s.repo.FindByEmail(email)
 	if err != nil {
-		return domain.User{}, "", errors.New("email ou mot de passe incorrect")
+		return domain.Utilisateur{}, "", errors.New("email ou mot de passe incorrect")
 	}
-	if err := bcrypt.CompareHashAndPassword([]byte(u.PasswordHash), []byte(password)); err != nil {
-		return domain.User{}, "", errors.New("email ou mot de passe incorrect")
+	if err := bcrypt.CompareHashAndPassword([]byte(u.Password), []byte(password)); err != nil {
+		return domain.Utilisateur{}, "", errors.New("email ou mot de passe incorrect")
 	}
-	token, err := issueToken(u.ID, u.Email)
+	tokenEmail := email
+	if u.Email != nil {
+		tokenEmail = *u.Email
+	}
+	token, err := issueToken(u.ID, tokenEmail)
 	return u, token, err
 }

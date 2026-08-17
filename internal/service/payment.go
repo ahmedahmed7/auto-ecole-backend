@@ -17,26 +17,27 @@ func NewPaymentService(repo port.PaymentRepository, studentRepo port.StudentRepo
 	return &paymentService{repo: repo, studentRepo: studentRepo}
 }
 
-func (s *paymentService) Record(studentID string, amountCents int, description string) (domain.Payment, error) {
-	if studentID == "" {
-		return domain.Payment{}, errors.New("student_id is required")
+func (s *paymentService) Record(candidatID string, montant float64, datePaiement time.Time) (domain.Paiement, error) {
+	if candidatID == "" {
+		return domain.Paiement{}, errors.New("candidat_id is required")
 	}
-	if amountCents <= 0 {
-		return domain.Payment{}, errors.New("amount_cents must be positive")
+	if montant <= 0 {
+		return domain.Paiement{}, errors.New("montant must be positive")
 	}
-	if _, err := s.studentRepo.FindByID(studentID); err != nil {
-		return domain.Payment{}, errors.New("student not found")
+	if datePaiement.IsZero() {
+		datePaiement = time.Now()
 	}
-	return s.repo.Save(domain.Payment{
-		ID:          newID(),
-		StudentID:   studentID,
-		AmountCents: amountCents,
-		Description: description,
-		PaidAt:      time.Now(),
-		CreatedAt:   time.Now(),
+	if _, err := s.studentRepo.FindByID(candidatID); err != nil {
+		return domain.Paiement{}, errors.New("candidat not found")
+	}
+	return s.repo.Save(domain.Paiement{
+		ID:           newID(),
+		CandidatID:   candidatID,
+		Montant:      montant,
+		DatePaiement: datePaiement,
 	})
 }
 
-func (s *paymentService) List(studentID string) ([]domain.Payment, error) {
-	return s.repo.FindAll(studentID)
+func (s *paymentService) List(candidatID string) ([]domain.Paiement, error) {
+	return s.repo.FindAll(candidatID)
 }
