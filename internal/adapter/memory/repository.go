@@ -75,6 +75,9 @@ func NewInstructorRepository() *InstructorRepository {
 func (r *InstructorRepository) Save(m domain.Moniteur) (domain.Moniteur, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
+	if m.Status == "" {
+		m.Status = "active"
+	}
 	r.data[m.ID] = m
 	return m, nil
 }
@@ -102,10 +105,12 @@ func (r *InstructorRepository) FindAll() ([]domain.Moniteur, error) {
 func (r *InstructorRepository) Delete(id string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if _, ok := r.data[id]; !ok {
+	m, ok := r.data[id]
+	if !ok {
 		return errNotFound
 	}
-	delete(r.data, id)
+	m.Status = "inactive"
+	r.data[id] = m
 	return nil
 }
 

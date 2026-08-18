@@ -37,6 +37,7 @@ type Moniteur struct {
 	DateValiditePermis   time.Time   `gorm:"type:date;not null"`
 	DateValiditeLiscence time.Time   `gorm:"type:date;not null"`
 	Specialite           string      `gorm:"not null"`
+	Status               string      `gorm:"not null;default:active;index"`
 	Utilisateur          Utilisateur `gorm:"foreignKey:ID;references:ID;constraint:-"`
 }
 

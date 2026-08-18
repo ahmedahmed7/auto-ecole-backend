@@ -11,6 +11,23 @@ import (
 
 var errNotFound = errors.New("not found")
 
+func preserveExistingPassword(tx *gorm.DB, u *domain.Utilisateur) error {
+	if u.Password != "" || u.ID == "" {
+		return nil
+	}
+
+	var existing domain.Utilisateur
+	if err := tx.Select("password").First(&existing, "id = ?", u.ID).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil
+		}
+		return err
+	}
+
+	u.Password = existing.Password
+	return nil
+}
+
 func uniqueConstraintError(err error) error {
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
@@ -38,6 +55,9 @@ func NewStudentRepository(db *gorm.DB) *StudentRepository {
 func (r *StudentRepository) Save(c domain.Candidat) (domain.Candidat, error) {
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		c.Utilisateur.RoleType = "candidat"
+		if err := preserveExistingPassword(tx, &c.Utilisateur); err != nil {
+			return err
+		}
 		if err := tx.Save(&c.Utilisateur).Error; err != nil {
 			return uniqueConstraintError(err)
 		}
@@ -90,6 +110,9 @@ func NewInstructorRepository(db *gorm.DB) *InstructorRepository {
 func (r *InstructorRepository) Save(m domain.Moniteur) (domain.Moniteur, error) {
 	err := r.db.Transaction(func(tx *gorm.DB) error {
 		m.Utilisateur.RoleType = "moniteur"
+		if err := preserveExistingPassword(tx, &m.Utilisateur); err != nil {
+			return err
+		}
 		if err := tx.Save(&m.Utilisateur).Error; err != nil {
 			return uniqueConstraintError(err)
 		}
@@ -117,18 +140,18 @@ func (r *InstructorRepository) FindByID(id string) (domain.Moniteur, error) {
 
 func (r *InstructorRepository) FindAll() ([]domain.Moniteur, error) {
 	var list []domain.Moniteur
-	return list, r.db.Preload("Utilisateur").Find(&list).Error
+	return list, r.db.Preload("Utilisateur").Order("status asc, date_validite_permis desc").Find(&list).Error
 }
 
 func (r *InstructorRepository) Delete(id string) error {
-	tx := r.db.Delete(&domain.Moniteur{}, "id = ?", id)
+	tx := r.db.Model(&domain.Moniteur{}).Where("id = ?", id).Update("status", "inactive")
 	if tx.Error != nil {
 		return tx.Error
 	}
 	if tx.RowsAffected == 0 {
 		return errNotFound
 	}
-	return r.db.Delete(&domain.Utilisateur{}, "id = ?", id).Error
+	return nil
 }
 
 // ── Lesson (Crenau) ─────────────────────────────────────────────────────────
@@ -210,6 +233,9 @@ func NewUserRepository(db *gorm.DB) *UserRepository {
 }
 
 func (r *UserRepository) Save(u domain.Utilisateur) (domain.Utilisateur, error) {
+	if err := preserveExistingPassword(r.db, &u); err != nil {
+		return domain.Utilisateur{}, err
+	}
 	return u, r.db.Save(&u).Error
 }
 

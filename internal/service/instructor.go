@@ -34,6 +34,7 @@ func (s *instructorService) Create(nom, prenom, cin, email, numTelephone, specia
 		DateValiditePermis:   dateValiditePermis,
 		DateValiditeLiscence: dateValiditeLiscence,
 		Specialite:           specialite,
+		Status:               "active",
 		Utilisateur: domain.Utilisateur{
 			ID:            id,
 			RoleType:      "moniteur",
@@ -63,13 +64,25 @@ func (s *instructorService) PromoteFromUser(userID, specialite string, dateValid
 	if dateValiditePermis.IsZero() || dateValiditeLiscence.IsZero() {
 		return domain.Moniteur{}, errors.New("license validity dates are required")
 	}
-	if _, err := s.repo.FindByID(userID); err == nil {
-		return domain.Moniteur{}, errors.New("profil moniteur existe déjà")
-	}
-
 	user, err := s.userRepo.FindByID(userID)
 	if err != nil {
 		return domain.Moniteur{}, errors.New("utilisateur introuvable")
+	}
+	if existing, err := s.repo.FindByID(userID); err == nil {
+		if existing.Status == "inactive" {
+			existing.DateValiditePermis = dateValiditePermis
+			existing.DateValiditeLiscence = dateValiditeLiscence
+			existing.Specialite = specialite
+			existing.Status = "active"
+			existing.Utilisateur = user
+			user.RoleType = "moniteur"
+			user.Roles = []string{"ROLE_MONITEUR"}
+			if _, err := s.userRepo.Save(user); err != nil {
+				return domain.Moniteur{}, err
+			}
+			return s.repo.Save(existing)
+		}
+		return domain.Moniteur{}, errors.New("profil moniteur existe déjà")
 	}
 	user.RoleType = "moniteur"
 	user.Roles = []string{"ROLE_MONITEUR"}
@@ -82,6 +95,7 @@ func (s *instructorService) PromoteFromUser(userID, specialite string, dateValid
 		DateValiditePermis:   dateValiditePermis,
 		DateValiditeLiscence: dateValiditeLiscence,
 		Specialite:           specialite,
+		Status:               "active",
 		Utilisateur:          user,
 	})
 }
@@ -91,5 +105,21 @@ func (s *instructorService) List() ([]domain.Moniteur, error) {
 }
 
 func (s *instructorService) Delete(id string) error {
-	return s.repo.Delete(id)
+	if _, err := s.repo.FindByID(id); err != nil {
+		return err
+	}
+	if err := s.repo.Delete(id); err != nil {
+		return err
+	}
+
+	user, err := s.userRepo.FindByID(id)
+	if err != nil {
+		return err
+	}
+	user.RoleType = "utilisateur"
+	user.Roles = []string{"ROLE_USER"}
+	if _, err := s.userRepo.Save(user); err != nil {
+		return err
+	}
+	return nil
 }

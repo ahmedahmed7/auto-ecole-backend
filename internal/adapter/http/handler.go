@@ -104,6 +104,7 @@ type instructorResponse struct {
 	DateValiditePermis   string `json:"date_validite_permis"`
 	DateValiditeLiscence string `json:"date_validite_liscence"`
 	Specialite           string `json:"specialite"`
+	Status               string `json:"status"`
 }
 
 type lessonResponse struct {
@@ -177,6 +178,7 @@ func toInstructorResponse(m domain.Moniteur) instructorResponse {
 		DateValiditePermis:   formatDate(m.DateValiditePermis),
 		DateValiditeLiscence: formatDate(m.DateValiditeLiscence),
 		Specialite:           m.Specialite,
+		Status:               m.Status,
 	}
 }
 
