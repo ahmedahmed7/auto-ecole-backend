@@ -37,8 +37,8 @@ type ExamService interface {
 }
 
 type PaymentService interface {
-	Record(candidatID string, montant float64, datePaiement time.Time) (domain.Paiement, error)
-	List(candidatID string) ([]domain.Paiement, error)
+	Record(moniteurID, candidatID string, montant float64, datePaiement time.Time) (domain.Paiement, error)
+	List(moniteurID string) ([]domain.Paiement, error)
 }
 
 type AuthService interface {

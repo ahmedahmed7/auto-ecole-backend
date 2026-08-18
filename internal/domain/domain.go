@@ -80,6 +80,7 @@ type Paiement struct {
 	DatePaiement time.Time `gorm:"type:date;not null"`
 	Montant      float64   `gorm:"not null"`
 	CandidatID   string    `gorm:"not null;index"`
+	MoniteurID   string    `gorm:"index;default:''"`
 	Candidat     Candidat  `gorm:"foreignKey:CandidatID"`
 }
 

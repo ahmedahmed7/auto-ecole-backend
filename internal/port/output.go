@@ -33,7 +33,7 @@ type ExamRepository interface {
 
 type PaymentRepository interface {
 	Save(p domain.Paiement) (domain.Paiement, error)
-	FindAll(candidatID string) ([]domain.Paiement, error)
+	FindAll(moniteurID string) ([]domain.Paiement, error)
 }
 
 type UserRepository interface {

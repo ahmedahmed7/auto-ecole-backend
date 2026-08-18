@@ -215,11 +215,11 @@ func (r *PaymentRepository) Save(p domain.Paiement) (domain.Paiement, error) {
 	return p, r.db.Save(&p).Error
 }
 
-func (r *PaymentRepository) FindAll(candidatID string) ([]domain.Paiement, error) {
+func (r *PaymentRepository) FindAll(moniteurID string) ([]domain.Paiement, error) {
 	var list []domain.Paiement
 	q := r.db.Order("date_paiement desc")
-	if candidatID != "" {
-		q = q.Where("candidat_id = ?", candidatID)
+	if moniteurID != "" {
+		q = q.Where("moniteur_id = ?", moniteurID)
 	}
 	return list, q.Find(&list).Error
 }

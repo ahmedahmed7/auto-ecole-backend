@@ -95,5 +95,18 @@ func addManualConstraints(db *gorm.DB) error {
 			return err
 		}
 	}
+
+	// Backfill moniteur_id on paiements from candidats for any rows that have
+	// an empty moniteur_id (data that existed before this column was added).
+	if err := db.Exec(`
+		UPDATE paiements p
+		SET moniteur_id = c.moniteur_id
+		FROM candidats c
+		WHERE p.candidat_id = c.id
+		  AND (p.moniteur_id IS NULL OR p.moniteur_id = '')
+	`).Error; err != nil {
+		return fmt.Errorf("backfill paiements.moniteur_id: %w", err)
+	}
+
 	return nil
 }

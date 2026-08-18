@@ -203,12 +203,12 @@ func (r *PaymentRepository) Save(p domain.Paiement) (domain.Paiement, error) {
 	return p, nil
 }
 
-func (r *PaymentRepository) FindAll(candidatID string) ([]domain.Paiement, error) {
+func (r *PaymentRepository) FindAll(moniteurID string) ([]domain.Paiement, error) {
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	list := make([]domain.Paiement, 0)
 	for _, v := range r.data {
-		if candidatID == "" || v.CandidatID == candidatID {
+		if moniteurID == "" || v.MoniteurID == moniteurID {
 			list = append(list, v)
 		}
 	}

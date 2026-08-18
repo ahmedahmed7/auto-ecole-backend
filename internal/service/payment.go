@@ -17,7 +17,10 @@ func NewPaymentService(repo port.PaymentRepository, studentRepo port.StudentRepo
 	return &paymentService{repo: repo, studentRepo: studentRepo}
 }
 
-func (s *paymentService) Record(candidatID string, montant float64, datePaiement time.Time) (domain.Paiement, error) {
+func (s *paymentService) Record(moniteurID, candidatID string, montant float64, datePaiement time.Time) (domain.Paiement, error) {
+	if moniteurID == "" {
+		return domain.Paiement{}, errors.New("moniteur_id is required")
+	}
 	if candidatID == "" {
 		return domain.Paiement{}, errors.New("candidat_id is required")
 	}
@@ -33,11 +36,12 @@ func (s *paymentService) Record(candidatID string, montant float64, datePaiement
 	return s.repo.Save(domain.Paiement{
 		ID:           newID(),
 		CandidatID:   candidatID,
+		MoniteurID:   moniteurID,
 		Montant:      montant,
 		DatePaiement: datePaiement,
 	})
 }
 
-func (s *paymentService) List(candidatID string) ([]domain.Paiement, error) {
-	return s.repo.FindAll(candidatID)
+func (s *paymentService) List(moniteurID string) ([]domain.Paiement, error) {
+	return s.repo.FindAll(moniteurID)
 }

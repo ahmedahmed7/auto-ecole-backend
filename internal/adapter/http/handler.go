@@ -132,6 +132,7 @@ type examResponse struct {
 type paymentResponse struct {
 	ID           string  `json:"id"`
 	CandidatID   string  `json:"candidat_id"`
+	MoniteurID   string  `json:"moniteur_id"`
 	DatePaiement string  `json:"date_paiement"`
 	Montant      float64 `json:"montant"`
 }
@@ -215,6 +216,7 @@ func toPaymentResponse(p domain.Paiement) paymentResponse {
 	return paymentResponse{
 		ID:           p.ID,
 		CandidatID:   p.CandidatID,
+		MoniteurID:   p.MoniteurID,
 		DatePaiement: formatDate(p.DatePaiement),
 		Montant:      p.Montant,
 	}
@@ -575,6 +577,11 @@ func (h *ExamHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 type PaymentHandler struct{ Svc port.PaymentService }
 
 func (h *PaymentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	moniteurID := currentUserID(r)
+	if moniteurID == "" {
+		writeError(w, http.StatusUnauthorized, "token invalide")
+		return
+	}
 	switch r.Method {
 	case http.MethodPost:
 		var body struct {
@@ -591,7 +598,7 @@ func (h *PaymentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeError(w, http.StatusBadRequest, "invalid date_paiement")
 			return
 		}
-		p, err := h.Svc.Record(body.CandidatID, body.Montant, datePaiement)
+		p, err := h.Svc.Record(moniteurID, body.CandidatID, body.Montant, datePaiement)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
 			return
@@ -599,11 +606,7 @@ func (h *PaymentHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusCreated, toPaymentResponse(p))
 
 	case http.MethodGet:
-		candidatID := r.URL.Query().Get("candidat_id")
-		if candidatID == "" {
-			candidatID = r.URL.Query().Get("student_id")
-		}
-		list, _ := h.Svc.List(candidatID)
+		list, _ := h.Svc.List(moniteurID)
 		resp := make([]paymentResponse, 0, len(list))
 		for _, item := range list {
 			resp = append(resp, toPaymentResponse(item))
